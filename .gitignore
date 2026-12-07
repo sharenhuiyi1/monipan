@@ -1,0 +1,9 @@
+# 运行数据（云端会重建）
+data/
+# 本地工具与截图，不进仓库
+bin/
+*.png
+server.log
+__selftest.html
+.DS_Store
+*.command

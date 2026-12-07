@@ -1,0 +1,13 @@
+{
+  "name": "futures-sim",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "期货模拟盘：虚拟资金、真实行情、多人在线排行榜",
+  "main": "server.mjs",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test-engine.mjs"
+  }
+}
