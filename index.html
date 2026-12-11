@@ -42,6 +42,7 @@
 </header>
 
 <div id="toast" class="toast hidden"></div>
+<p style="margin:6px 0"><a style="color:#e0b13f" href="./auto.html">后台策略（GPT / DSH）</a></p>
 <div class="cloudnote">云端版 v12071930：行情直连腾讯/OKX，K 线从你打开页面开始累积，排行榜走公共 MQTT —— 关掉电脑它也一直在</div>
 <div id="banner" class="banner hidden"></div>
 
@@ -267,8 +268,9 @@ connectBoard(() => {});
 window.__MONIPAN_CLOUD__ = true;
 document.getElementById("stockTabBtn")?.addEventListener("click", () => openStocks());
 if (new URLSearchParams(location.search).get("stocks") === "1") setTimeout(() => openStocks(), 1200);
-await import("./app.js?v12111130");
+await import("./app.js?v-autopilot-1");
 </script>
 <p class="tip" style="margin-top:26px">在线版说明：10 个品种（腾讯行情接口的限制），K 线从打开页面开始累积，排行榜走公共 MQTT。想要 16 品种 + 完整 K 线 + 账号存档 + 期权借贷，用本机的完整版。</p>
 </body>
 </html>
+

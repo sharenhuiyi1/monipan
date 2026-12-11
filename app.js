@@ -23,6 +23,7 @@ import {
   spreadCost,
 } from "./engine.js";
 import { drawChart, indexFromEvent } from "./chart.js";
+import { AUTOPILOT_ORIGIN } from "./autopilot-host.mjs";
 
 const KEY = "futures-sim-v2";
 const POLL_MS = 2000;
@@ -87,6 +88,16 @@ const el = {
   tfBtns: $("#tfBtns"),
 };
 
+const AUTOPILOT_LOCK = "monipan-server-owner-v1";
+function serverOwned() {
+  try { return Boolean(localStorage.getItem(AUTOPILOT_LOCK)); }
+  catch { return false; }
+}
+function localTradeAllowed() {
+  if (!serverOwned()) return true;
+  toast("后台已接管。请在「后台策略」查看并管理持仓。");
+  return false;
+}
 let acct = loadAccount();
 let prices = {};
 let usdCny = null;
@@ -96,6 +107,24 @@ let candles = [];
 let playerId = null;
 let nick = "";
 let boardData = null;
+let sourceBoard = null;
+let managedBoard = [];
+let managedSince = 0;
+async function fetchManagedBoard() {
+  if (!AUTOPILOT_ORIGIN || Date.now() - managedSince < 14000) return;
+  managedSince = Date.now();
+  try {
+    const r = await fetch(AUTOPILOT_ORIGIN + "/leaderboard", {signal:AbortSignal.timeout(4000),cache:"no-store"});
+    const j = r.ok ? await r.json() : null;
+    if (!Array.isArray(j?.players)) return;
+    managedBoard = j.players.filter(p => ["GPT", "DSH"].includes(p.name) && /^[\w-]{1,60}$/.test(p.id));
+    if (sourceBoard) applyBoard(sourceBoard);
+  } catch {
+    managedBoard = managedBoard.map(p => ({...p,equity:null,unreal:null}));
+    if (sourceBoard) applyBoard(sourceBoard);
+  }
+}
+if (AUTOPILOT_ORIGIN) setInterval(fetchManagedBoard, 15000);
 let tf = 5;
 let hover = -1;
 let bars = 60;
@@ -120,6 +149,7 @@ function loadAccount() {
 }
 
 function save() {
+  if (serverOwned()) return;
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...acct, equityHistory: acct.equityHistory.slice(-600) }));
   } catch {
@@ -417,6 +447,7 @@ async function joinGame() {
   }
   nick = saved?.name || randomNick();
   el.nickInput.value = nick;
+  if (serverOwned()) { playerId = saved?.id; return; }
 
   // 刷新页面时先复用旧身份，别在榜上多出一个重名的人
   if (saved?.id) {
@@ -473,6 +504,16 @@ function snapshot() {
 
 function applyBoard(data) {
   if (!data) return;
+  sourceBoard = data;
+  if (managedBoard.length) {
+    const owned = new Set(managedBoard.map(p => p.id));
+    const rows = [...(data.players || []).filter(p => !owned.has(p.id)), ...managedBoard.map(p => ({
+      ...p, online:false, managed:true, pnlPct:p.equity == null ? null : 100*(p.equity / p.initial - 1),
+      holds:(p.positions || []).filter(h => byId(h.instId)).map(h=>({i:h.instId,d:h.dir,l:h.lots})),
+    }))].sort((a,b)=>(b.equity??-Infinity)-(a.equity??-Infinity));
+    data={...data,total:rows.length,online:rows.filter(x=>x.online).length,
+      players:rows.map((x,i)=>({...x,rank:x.equity==null?"—":i+1}))};
+  }
   boardData = data;
   const online = data.online || 0;
   const total = data.total || 0;
@@ -483,10 +524,10 @@ function applyBoard(data) {
     return `<tr class="${me ? "me" : ""}">
       <td class="${rankCls}">${p.rank}</td>
       <td>${p.name}${me ? "（我）" : ""}</td>
-      <td><span class="dot ${p.online ? "" : "off"}"></span>${p.online ? "在线" : "离开"}</td>
-      <td>${money(p.equity)}</td>
-      <td class="${p.unreal >= 0 ? "pnl-up" : "pnl-down"}">${signed(p.unreal)}</td>
-      <td class="${p.pnlPct >= 0 ? "pnl-up" : "pnl-down"}">${p.pnlPct >= 0 ? "+" : ""}${p.pnlPct.toFixed(2)}%</td>
+      <td><span class="dot ${p.online ? "" : "off"}"></span>${p.managed ? "后台托管" : p.online ? "在线" : "离开"}</td>
+      <td>${p.equity==null ? "报价过期" : money(p.equity)}</td>
+      <td class="${p.unreal >= 0 ? "pnl-up" : "pnl-down"}">${p.unreal==null ? "—" : signed(p.unreal)}</td>
+      <td class="${p.pnlPct >= 0 ? "pnl-up" : "pnl-down"}">${p.pnlPct==null ? "—" : (p.pnlPct >= 0 ? "+" : "") + p.pnlPct.toFixed(2) + "%"}</td>
       <td class="holds">${(() => {
         const m = new Map();
         for (const h of p.holds || []) {
@@ -511,6 +552,7 @@ function applyBoard(data) {
 }
 
 async function syncBoard() {
+  if (serverOwned()) return;
   if (!playerId) return;
   try {
     const res = await fetch("/api/sync", {
@@ -531,6 +573,11 @@ async function syncBoard() {
 
 // ---------- 账户 ----------
 function renderAccount() {
+  if (serverOwned()) {
+    el.equity.textContent = "后台接管";
+    el.equityPct.textContent = "旧快照，不再执行交易";
+    return;
+  }
   const t = totals(acct, numericPrices());
   el.equity.textContent = money(t.equity);
   el.equityPct.textContent = `${t.pnlPct >= 0 ? "+" : ""}${t.pnlPct.toFixed(2)}%`;
@@ -608,6 +655,7 @@ function renderAll() {
 
 // ---------- 交易 ----------
 function doOpen(dir) {
+  if (!localTradeAllowed()) return;
   if (!selected) return;
   const lots = Math.max(1, Math.floor(Number(el.lots.value) || 1));
   const price = priceOf(selected);
@@ -631,6 +679,7 @@ function doOpen(dir) {
 }
 
 function closeOne(pos) {
+  if (!localTradeAllowed()) return;
   if (!pos) return;
   const inst = byId(pos.instId);
   const mid = priceOf(pos.instId);
@@ -673,7 +722,7 @@ async function tick() {
     updatedAt = data.updatedAt;
     lastOkAt = Date.now();
 
-    const events = markToMarket(acct, numericPrices());
+    const events = serverOwned() ? [] : markToMarket(acct, numericPrices());
     if (events.length) {
       save();
       for (const e of events) {
@@ -709,6 +758,7 @@ el.long.addEventListener("click", () => doOpen(1));
 el.short.addEventListener("click", () => doOpen(-1));
 el.closeAll.addEventListener("click", () => acct.positions.slice().forEach(closeOne));
 el.reset.addEventListener("click", () => {
+  if (!localTradeAllowed()) return;
   if (!confirm("重置账户会清空持仓和成交记录，回到 $100,000。确定吗？")) return;
   acct = createAccount();
   save();
@@ -770,3 +820,4 @@ fetchCandles();
 tick();
 timer = setInterval(tick, POLL_MS);
 setInterval(fetchCandles, 2500);
+

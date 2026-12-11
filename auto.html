@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模拟盘 · 后台策略</title><style>
+*{box-sizing:border-box}body{font:16px/1.55 system-ui;background:#0a0e14;color:#e9eff8;max-width:880px;margin:36px auto;padding:0 18px}a{color:#e6b54e}section{background:#131923;border:1px solid #273347;border-radius:12px;margin:14px 0;padding:18px}
+label{display:block;margin:8px 0}button,input,select,textarea{font:inherit;color:inherit;background:#0e1420;border:1px solid #546079;border-radius:7px;padding:7px 10px}input,textarea{width:100%}button{margin:6px 4px 0 0;cursor:pointer}button:disabled{opacity:.45}pre{white-space:pre-wrap;overflow-wrap:anywhere}p{color:#b8c4d9}
+</style>
+<a href="./">← 返回模拟盘</a><h1>后台策略</h1><p>只处理虚拟资金。策略交给后台后，关闭本页不会停止行情和订单检查。</p>
+<section><label>已部署的执行服务 (HTTPS)<input id="endpoint" type="url" autocomplete="off" placeholder="https://…workers.dev"></label>
+<label>账户 <select id="player"><option>GPT</option><option>DSH</option></select></label>
+<label>账户密钥<input id="token" type="password" autocomplete="off"></label>
+<button id="read">读取持仓与成交</button> <button id="stop">暂停自动开仓</button> <button id="resume">恢复自动开仓</button>
+<p id="status" role="status">未连接</p><pre id="state"></pre></section>
+<section><h2>价格触发策略</h2><p>每条规则只执行一次。更新会替换未执行规则，写入前须先读取最新版本。已有的止盈、止损不受暂停开仓影响。</p>
+<textarea rows="9" id="rules" aria-label="规则 JSON">[]</textarea><button id="write">保存规则</button></section>
+<section><h2>迁移当前浏览器的原账户</h2><p>仅管理员使用。先在旧页面留存备份并关闭其他旧标签；核对账户名、资金及持仓后再接管。不重置。</p>
+<label>迁移管理员密钥<input id="admin" type="password" autocomplete="off"></label>
+<button id="stage">导入并预览</button><button id="arm" disabled>核对无误，切换到后台执行</button>
+<p id="migration" role="status">尚未导入</p></section>
+<script type="module" src="./auto.mjs"></script></html>
