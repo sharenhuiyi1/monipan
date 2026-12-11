@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>期货模拟盘 · 在线版</title>
+<link rel="stylesheet" href="app.css?v12111130" />
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>期货模拟盘</h1>
+    <p class="tag">虚拟资金 · 真实行情 · 可以做多做空</p>
+  </div>
+
+  <div class="acct">
+    <div class="acct-main">
+      <span class="acct-label">账户权益</span>
+      <span class="acct-value" id="equity">$100,000.00</span>
+      <span class="acct-pct" id="equityPct">0.00%</span>
+    </div>
+    <div class="acct-sub">
+      <span>可用 <b id="cash">$100,000.00</b></span>
+      <span>占用保证金 <b id="frozen">$0.00</b></span>
+      <span>浮动盈亏 <b id="unreal">$0.00</b></span>
+      <span>风险度 <b id="risk">0%</b></span>
+      <span>累计手续费 <b id="fees">$0.00</b></span>
+      <span id="cnyEquity" class="dim"></span>
+    </div>
+  </div>
+
+  <div class="top-actions">
+    <button id="stockTabBtn" class="btn" type="button" style="border-color:rgba(224,177,63,0.5);color:#e0b13f">📈 股票</button>
+    <span id="status" class="status">连接中…</span>
+    <span id="boardLink" class="status" title="榜单推送通道">榜单…</span>
+    <label class="nick">
+      <span>昵称</span>
+      <input id="nickInput" type="text" maxlength="12" placeholder="起个名字" />
+    </label>
+    <button id="resetBtn" class="btn ghost" type="button">重置账户</button>
+  </div>
+</header>
+
+<div id="toast" class="toast hidden"></div>
+<div class="cloudnote">云端版 v12071930：行情直连腾讯/OKX，K 线从你打开页面开始累积，排行榜走公共 MQTT —— 关掉电脑它也一直在</div>
+<div id="banner" class="banner hidden"></div>
+
+<main>
+  <section class="market">
+    <div class="panel-head">
+      <h2>行情 · 点一个品种来做单</h2>
+      <span class="hint">每 2 秒刷新，数据是真实报价</span>
+    </div>
+    <div id="filters" class="filters"></div>
+    <div id="marketGrid" class="grid"></div>
+  </section>
+
+
+  <section class="chartsec">
+    <div class="panel-head">
+      <h2 id="chartTitle">K 线图</h2>
+      <div class="head-actions">
+        <span class="hint" id="chartHint">选一个品种看走势</span>
+        <div class="tf" id="tfBtns">
+          <button class="tfbtn" data-tf="1" type="button">1 分钟</button>
+          <button class="tfbtn on" data-tf="5" type="button">5 分钟</button>
+          <button class="tfbtn" data-tf="15" type="button">15 分钟</button>
+        </div>
+        <div class="tf" id="barBtns">
+          <button class="tfbtn" data-bars="30" type="button">30 根</button>
+          <button class="tfbtn on" data-bars="60" type="button">60 根</button>
+          <button class="tfbtn" data-bars="120" type="button">120 根</button>
+          <button class="tfbtn" data-bars="0" type="button">全部</button>
+        </div>
+      </div>
+    </div>
+    <div class="chart-status" id="chartStatus">
+      <span class="cs-price" id="csPrice">—</span>
+      <span class="cs-chg" id="csChg"></span>
+      <span class="cs-sep"></span>
+      <span class="cs-item">今日 <b id="csRange">—</b></span>
+      <span class="cs-item" id="csPosWrap">持仓 <b id="csPos">无</b></span>
+      <span class="cs-item" id="csLiqWrap">距强平 <b id="csLiq">—</b></span>
+      <span class="cs-item" id="csPnlWrap">浮动 <b id="csPnl">—</b></span>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+    </div>
+    <p class="tip" id="chartTip">云端版没有历史分钟线源：比特币/以太坊/SOL 能直接拉历史，其它品种从这里打开开始画，但你关掉再回来还能接着看（存在本机）。红柱＝这一段涨了，绿柱＝这一段跌了。虚线的金色是开仓价，红色是强平价——价格碰到红线，这笔单子就没了。</p>
+  </section>
+  <section class="trade">
+    <div class="panel-head">
+      <h2>下单</h2>
+      <span class="hint" id="tradeHint">先在行情里选一个品种</span>
+    </div>
+    <div class="ticket">
+      <div class="ticket-left">
+        <div class="field">
+          <label for="lots">手数</label>
+          <div class="stepper">
+            <button class="btn tiny" data-lots="-1" type="button">−</button>
+            <input id="lots" type="number" min="1" step="1" value="1" />
+            <button class="btn tiny" data-lots="1" type="button">+</button>
+          </div>
+        </div>
+        <dl class="calc">
+          <div><dt>名义价值</dt><dd id="calcNotional">—</dd></div>
+          <div><dt>需要保证金</dt><dd id="calcMargin">—</dd></div>
+          <div><dt>开仓手续费</dt><dd id="calcFee">—</dd></div>
+          <div><dt>每一跳盈亏</dt><dd id="calcTick">—</dd></div>
+          <div><dt>强平距离</dt><dd id="calcLiq">—</dd></div>
+          <div><dt>预计成交价</dt><dd id="calcFill">—</dd></div>
+          <div><dt>来回成本</dt><dd id="calcRound">—</dd></div>
+          <div><dt>够本要赚</dt><dd id="calcBreakeven">—</dd></div>
+        </dl>
+      </div>
+
+      <div class="order-extras">
+        <div class="field">
+          <label>杠杆 <span id="levMax" class="hint"></span></label>
+          <div class="chips" id="levChips"></div>
+        </div>
+        <div class="field">
+          <label for="tpInput">止盈 <span class="hint">填价格，或写 2% 表示赚 2% 就走</span></label>
+          <input id="tpInput" class="numinput" type="text" inputmode="decimal" placeholder="留空不设" />
+        </div>
+        <div class="field">
+          <label for="slInput">止损 <span class="hint">填价格，或写 1% 表示亏 1% 就砍</span></label>
+          <input id="slInput" class="numinput" type="text" inputmode="decimal" placeholder="留空不设" />
+        </div>
+      </div>
+      <div class="ticket-right">
+        <button id="longBtn" class="btn long" type="button" disabled>
+          做多 <small>看涨 / 买涨</small>
+        </button>
+        <button id="shortBtn" class="btn short" type="button" disabled>
+          做空 <small>看跌 / 卖跌</small>
+        </button>
+      </div>
+    </div>
+    <p class="tip" id="instTip">做多＝你觉得会涨；做空＝你觉得会跌。两个方向都能赚，也都能亏。</p>
+  </section>
+
+
+  <section class="board">
+    <div class="panel-head">
+      <h2>实时排行榜</h2>
+      <div class="head-actions">
+        <span class="hint" id="boardMeta">0 人在线</span>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="boardTable">
+        <thead>
+          <tr>
+            <th>名次</th><th>玩家</th><th>状态</th><th>账户权益</th>
+            <th>浮动盈亏</th><th>收益率</th><th>持仓（方向 · 手数）</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty" id="boardEmpty">还没有人上榜。你打开页面就算一个。</p>
+    </div>
+    <p class="tip">榜单按账户权益排，每 2 秒刷新。榜单每 2 秒重算：别人的持仓方向、手数、浮动盈亏都是实时的，就算对方下线也会继续跟着行情跳。</p>
+  </section>
+
+  <section class="positions">
+    <div class="panel-head">
+      <h2>我的持仓</h2>
+      <div class="head-actions">
+        <span class="hint" id="posCount">0 笔</span>
+        <button id="closeAllBtn" class="btn ghost tiny" type="button">全部平仓</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table id="posTable">
+        <thead>
+          <tr>
+            <th>品种</th><th>方向</th><th>手数</th><th>开仓价</th><th>现价</th>
+            <th>浮动盈亏</th><th>保证金/杠杆</th><th>止盈</th><th>止损</th><th>强平价</th><th>操作</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty" id="posEmpty">还没有持仓。上面选个品种，点「做多」或「做空」。</p>
+    </div>
+  </section>
+
+  <section class="history">
+    <div class="panel-head">
+      <h2>成交记录</h2>
+      <span class="hint" id="histCount">0 笔</span>
+    </div>
+    <div class="table-wrap">
+      <table id="histTable">
+        <thead>
+          <tr>
+            <th>时间</th><th>品种</th><th>方向</th><th>手数</th><th>开仓</th><th>平仓</th><th>净盈亏</th><th>原因</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+      <p class="empty" id="histEmpty">还没有平过仓。</p>
+    </div>
+  </section>
+
+  <section class="lesson">
+    <h2>新手必看：这套规则和真盘一样，别拿真钱试错</h2>
+    <div class="lesson-grid">
+      <article>
+        <h3>1 手是什么意思</h3>
+        <p>期货不能买 1 克黄金，最小单位叫「1 手」。黄金 1 手 = 100 盎司，原油 1 手 = 1000 桶。价格动 1 美元，黄金一手赚亏 100 美元，原油一手赚亏 1000 美元。</p>
+      </article>
+      <article>
+        <h3>保证金 = 押金，不是货款</h3>
+        <p>你不需要付全款，只要押 8%。比如黄金 3820 美元、1 手值 382,000 美元，你只押 30,560 美元就能持有。这就是杠杆，大约 12.5 倍。</p>
+      </article>
+      <article>
+        <h3>为什么会被爆仓</h3>
+        <p>价格反着走 3% 左右，你的押金就亏掉大半，账户撑不住维持保证金，系统会按强平价自动平仓。杠杆放大的是波动，不是运气。</p>
+      </article>
+      <article>
+        <h3>做空是怎么赚钱的</h3>
+        <p>做空＝先借来卖掉，跌了再买回来。价格从 3820 跌到 3800，做空 1 手黄金赚 2000 美元。方向对了都赚，方向错了亏得一样快。</p>
+      </article>
+      <article>
+        <h3>浮动盈亏 vs 已实现</h3>
+        <p>持仓时显示的是「浮动盈亏」，还在变；平仓以后才落袋，变成「成交记录」里的净盈亏（已经扣掉开平两次手续费）。</p>
+      </article>
+      <article>
+        <h3>为什么「看对了还是亏」</h3>
+        <p>每一笔的固定成本 = 点差（半个买卖差价）+ 开仓手续费 + 平仓手续费，当天平还要加收。黄金一手来回要 12 美元左右，而一跳只赚 10 美元——赚一跳就跑是负期望。下单面板会实时算出「够本要赚几跳」。</p>
+      </article>
+      <article>
+        <h3>止盈止损是保命绳</h3>
+        <p>止盈＝赚到某个价自动平，止损＝亏到某个价自动平。填个价格，或者偷懒写「2%」，就是按开仓价算好 2% 的幅度。触发顺序永远是：止损 → 止盈 → 强平，先保命再谈赚。</p>
+      </article>
+      <article>
+        <h3>杠杆调高到底变了什么</h3>
+        <p>同样一手单，10 倍杠杆只要 1/10 的押金，但强平线也跟着贴到市价边上。押金越少，能扛的波动越少——这就是为什么高杠杆更容易被一根针扫掉。</p>
+      </article>
+      <article>
+        <h3>红柱绿柱到底怎么看</h3>
+        <p>每根柱子是一段时间（1 分钟或 5 分钟）里的四个价格：开、高、低、收。柱子实心部分是开盘到收盘，上下细线是这段时间摸到的最高和最低。红＝收得比开高，绿＝收得比开低。连起来的形状就是行情在往哪边走。</p>
+      </article>
+      <article>
+        <h3>为什么每个品种保证金不一样</h3>
+        <p>波动越大，交易所要求的押金越高。VIX 恐慌指数要押两成，标普500 只要五成的一半（5%）。押金比例就是杠杆倍数：5% 是 20 倍，20% 是 5 倍。</p>
+      </article>
+      <article>
+        <h3>农产品为什么要看「美分」</h3>
+        <p>玉米、大豆、小麦的报价是「美分/蒲式耳」，咖啡、棉花、活牛是「美分/磅」。卡片上标的合约乘数已经把这些单位折算进去了，你只要看名义价值和一跳多少钱。</p>
+      </article>
+      <article>
+        <h3>这个小盘子和真盘的区别</h3>
+        <p>只收市价单、不留隔夜利息、不模拟涨跌停和交割。行情是真的，钱是假的。练的是习惯：轻仓、看强平价、别抗单。</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import { installFetchShim, connectBoard } from "./net.js?v12111130";
+import { openStocks } from "./stocks.js";
+installFetchShim();
+connectBoard(() => {});
+window.__MONIPAN_CLOUD__ = true;
+document.getElementById("stockTabBtn")?.addEventListener("click", () => openStocks());
+if (new URLSearchParams(location.search).get("stocks") === "1") setTimeout(() => openStocks(), 1200);
+await import("./app.js?v12111130");
+</script>
+<p class="tip" style="margin-top:26px">在线版说明：10 个品种（腾讯行情接口的限制），K 线从打开页面开始累积，排行榜走公共 MQTT。想要 16 品种 + 完整 K 线 + 账号存档 + 期权借贷，用本机的完整版。</p>
+</body>
+</html>
