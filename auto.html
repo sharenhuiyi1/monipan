@@ -9,10 +9,10 @@ label{display:block;margin:8px 0}button,input,select,textarea{font:inherit;color
 <label>账户密钥<input id="token" type="password" autocomplete="off"></label>
 <button id="read">读取持仓与成交</button> <button id="stop">暂停自动开仓</button> <button id="resume">恢复自动开仓</button>
 <p id="status" role="status">未连接</p><pre id="state"></pre></section>
-<section><h2>价格触发策略</h2><p>每条规则只执行一次。更新会替换未执行规则，写入前须先读取最新版本。已有的止盈、止损不受暂停开仓影响。</p>
+<section><h2>价格触发策略</h2><p>加密报价优先使用 OKX / Gate.io 的 USDT 行情，备用使用 Coinbase 的 USD 行情；具体来源与时间见账户状态。</p><p>每条规则只执行一次。更新会替换未执行规则，写入前须先读取最新版本。已有的止盈、止损不受暂停开仓影响。</p>
 <textarea rows="9" id="rules" aria-label="规则 JSON">[]</textarea><button id="write">保存规则</button></section>
 <section><h2>迁移当前浏览器的原账户</h2><p>仅管理员使用。先在旧页面留存备份并关闭其他旧标签；核对账户名、资金及持仓后再接管。不重置。</p>
 <label>迁移管理员密钥<input id="admin" type="password" autocomplete="off"></label>
-<button id="stage">导入并预览</button><button id="arm" disabled>核对无误，切换到后台执行</button>
+<button id="backup">保存本机完整备份</button><button id="stage">导入并预览</button><button id="arm" disabled>核对无误，切换到后台执行</button>
 <p id="migration" role="status">尚未导入</p></section>
 <script type="module" src="./auto.mjs"></script></html>

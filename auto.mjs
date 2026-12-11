@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 import {AUTOPILOT_ORIGIN} from './autopilot-host.mjs';
 const LOCK='monipan-server-owner-v1';
-let account=null, staged=null;
+let account=null, staged=null, backedUp=null;
 function endpoint(){
   const u=new URL($('endpoint').value.trim());
   if(u.protocol!=='https:'&&!(u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))) throw Error('执行服务必须使用 HTTPS');
@@ -24,7 +24,7 @@ function show(v) {
   $('status').textContent='账户 '+v.name+' ｜ '+(v.mode==='active'?'后台执行中':v.mode)+' ｜ '+
     (v.equity==null?'报价不足，暂不估算权益':'权益 $'+v.equity.toFixed(2))+
     (v.lastRun?' ｜ 上次检查 '+new Date(v.lastRun).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'}):'');
-  $('state').textContent=JSON.stringify({余额:v.cash,持仓:v.positions,近十笔成交:v.closed.slice(0,10),策略事件:v.events.slice(0,10)},null,2);
+  $('state').textContent=JSON.stringify({余额:v.cash,持仓:v.positions,近十笔成交:v.closed.slice(0,10),最新可用报价:v.quotes,策略事件:v.events.slice(0,10)},null,2);
   $('rules').value=JSON.stringify(v.rules,null,2);
 }
 function version(){
@@ -45,9 +45,21 @@ bind('read',async()=>show(await api()));
 bind('write',async()=>show(await api('/rules',{version:version(),rules:JSON.parse($('rules').value)})));
 for(const [id,enabled] of [['stop',false],['resume',true]])
   bind(id,async()=>show(await api('/entries',{version:version(),enabled})));
+bind('backup',async()=>{
+  const match=currentSnapshot();
+  const complete=JSON.parse(localStorage.getItem('futures-sim-v2')||'null');
+  if(!complete)throw Error('原账户不存在');
+  const url=URL.createObjectURL(new Blob([JSON.stringify({name:$('player').value,boardId:match.boardId,
+    backedUpAt:new Date().toISOString(),account:complete},null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='monipan-'+$('player').value+'-original-backup.json';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  backedUp=JSON.stringify(match);
+  $('migration').textContent='已请求下载原始完整备份，请确认浏览器下载完成。';
+},'migration');
 bind('stage',async()=>{
   $('arm').disabled=true;staged=null;
   const local=currentSnapshot();
+  if(JSON.stringify(local)!==backedUp)throw Error('请先保存当前正式账户的完整备份');
   const record=await api('/stage',local,true);
   staged={origin:endpoint(),name:record.name,fingerprint:record.fingerprint,snapshot:JSON.stringify(local)};
   $('migration').textContent='预览：'+record.name+'，现金 $'+record.cash.toFixed(2)+'，'+record.positions.length+' 笔持仓、'+record.closed.length+' 笔成交；请对照原页面再切换。';

@@ -1,1 +1,1 @@
-export const AUTOPILOT_ORIGIN = ""; // Set to the deployed production Worker HTTPS origin before merge.
+export const AUTOPILOT_ORIGIN = "https://monipan-paper-preview.deserted-prince.workers.dev";
