@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><body><pre id="o">start</pre>
+<script>
+const o = document.getElementById("o");
+const log = (s) => { o.textContent += "\n" + s; };
+(async () => {
+  for (const q of ["?poll=1&since=15m", "?poll=1&since=all", "?poll=1"]) {
+    try {
+      const r = await fetch("https://ntfy.sh/monipan-main-v3/json" + q, { cache: "no-store" });
+      const t = await r.text();
+      log(q + " → " + r.status + " 长度=" + t.length + " 首行=" + (t.split("\n")[0] || "").slice(0, 80));
+    } catch (e) { log(q + " → THROW " + e.message); }
+  }
+})();
+</script></body>
